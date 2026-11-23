@@ -11,6 +11,7 @@ namespace exs.modelCommons.UserManagement
         // goes up by one on every rotation (see AuthService). Auto-device sessions never use the
         // cookie: they only count rotations and leave KeySalt empty.
         public int RotationCounter { get; set; }
+        public int? LocationReportTokenRotationCounter { get; set; }
 
         // Random per-session salt (base64url), generated at login. Useless without the server secret.
         public string KeySalt { get; set; } = string.Empty;
@@ -23,5 +24,6 @@ namespace exs.modelCommons.UserManagement
         public DateTime CreationTime { get; set; }
         public DateTime ExpirationTime { get; set; }
         public DateTime LatestRefreshTime { get; set; }
+        public DateTime? LocationReportTokenLatestRefreshTime { get; set; }
     }
 }
