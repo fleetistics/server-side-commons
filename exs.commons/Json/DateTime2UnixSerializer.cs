@@ -10,7 +10,7 @@ namespace exs.commons.Json
         {
             if (reader.TokenType == JsonTokenType.Null) return default(DateTime);
             if (reader.TokenType != JsonTokenType.Number) throw new JsonException($"Unexpected token parsing date. Expected long, got {reader.TokenType}.");
-            return DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64()).DateTime;
+            return DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64()).UtcDateTime;
         }
 
         public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options)
