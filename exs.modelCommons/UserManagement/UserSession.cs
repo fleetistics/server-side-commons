@@ -8,7 +8,7 @@ namespace exs.modelCommons.UserManagement
 
 		// Links to the account and (optionally) the physical device the session is tied to.
 		public int UserId { get; set; }
-		public int? CompanyId { get; set; }
+		public int CompanyId { get; set; }
         public int? MobileGpsDeviceId { get; set; }
 
         // Random, unguessable handle of the session (256 bits, base64url), generated at login. It is the first part of
