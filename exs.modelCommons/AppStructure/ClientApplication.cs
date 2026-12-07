@@ -8,7 +8,7 @@ namespace exs.modelCommons.AppStructure
     {
         public short Id { get; set; }
         public string Uid { get; set; }
-        public string Name { get; set; } = default!;
+        public required string Name { get; set; }
         public string? Description { get; set; }
 
         public DateTime LatestUpdate { get; set; }

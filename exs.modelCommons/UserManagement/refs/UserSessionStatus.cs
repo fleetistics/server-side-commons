@@ -14,7 +14,7 @@
         public const short AccountCancelledByUser = 16;
 
         public short Id { get; set; }
-        public string Name { get; set; } = default!;
+        public required string Name { get; set; }
         public DateTime LatestUpdate { get; set; }
     }
 }

@@ -8,7 +8,7 @@
         public const short Login_App = 3;
 
         public short Id { get; set; }
-        public string Name { get; set; } = default!;
+        public required string Name { get; set; }
 
         public DateTime LatestUpdate { get; set; }
     }
