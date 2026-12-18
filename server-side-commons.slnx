@@ -2,6 +2,9 @@
   <Folder Name="/tests/">
     <Project Path="tests/exs.geocoding.Tests/exs.geocoding.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/coverage-extract/coverage-extract.csproj" />
+  </Folder>
   <Project Path="exs.commons/exs.commons.csproj" />
   <Project Path="exs.databaseCommons/exs.databaseCommons.csproj" />
   <Project Path="exs.dbContextCommons/exs.dbContextCommons.csproj" />
