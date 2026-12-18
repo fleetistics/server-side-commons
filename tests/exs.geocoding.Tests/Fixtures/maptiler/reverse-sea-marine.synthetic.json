@@ -1,0 +1,1 @@
+{"type":"FeatureCollection","query":[-90,25],"features":[{"id":"marine_area.123","type":"Feature","text":"Gulf of Mexico","place_name":"Gulf of Mexico","place_type":["marine_area"],"relevance":1,"center":[-90.0,25.0],"geometry":{"type":"Point","coordinates":[-90.0,25.0]}}],"attribution":"x"}
