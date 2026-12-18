@@ -55,7 +55,7 @@ public sealed class CoverageLocator : ICoverageLocator
     public IReadOnlyList<string> Countries => mCountries.Select(c => c.Code).ToList();
 
     /// <summary>The extract embedded in this assembly.</summary>
-    public static CoverageLocator LoadEmbedded(double borderBandMeters = 1000)
+    public static CoverageLocator LoadEmbedded(double borderBandMeters = 2000)
     {
         var assembly = typeof(CoverageLocator).Assembly;
         using var stream = assembly.GetManifestResourceStream("exs.Geocoding.Data.coverage.geojson.gz")
@@ -64,7 +64,7 @@ public sealed class CoverageLocator : ICoverageLocator
     }
 
     /// <summary>From a gzipped GeoJSON stream of features with properties "code", "kind" ("outline" | "border") and, for borders, "neighbour".</summary>
-    public static CoverageLocator Load(Stream gzippedGeoJson, double borderBandMeters = 1000)
+    public static CoverageLocator Load(Stream gzippedGeoJson, double borderBandMeters = 2000)
     {
         var options = new JsonSerializerOptions();
         options.Converters.Add(new GeoJsonConverterFactory());

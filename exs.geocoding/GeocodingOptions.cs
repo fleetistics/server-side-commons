@@ -11,7 +11,7 @@ public sealed class GeocodingOptions
     public Dictionary<string, GeocodingProviderOptions> Providers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public GeocodingChains Chains { get; set; } = new();
     /// <summary>The width of the band along a covered country's land borders where our own Nominatim may not answer (spec 5.1).</summary>
-    public int BorderBandMeters { get; set; } = 1000;
+    public int BorderBandMeters { get; set; } = 2000;
     public GeocodingBreakerOptions Breaker { get; set; } = new();
     /// <summary>The whole request stops after this many seconds (spec 5.3).</summary>
     public int DeadlineSeconds { get; set; } = 8;

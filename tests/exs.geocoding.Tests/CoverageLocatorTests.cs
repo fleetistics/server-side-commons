@@ -92,7 +92,7 @@ public class CoverageLocatorTests
     public void The_extract_knows_only_the_USA_in_version_1()
     {
         Locator.Countries.ShouldBe(new[] { "US" });
-        Locator.BorderBandMeters.ShouldBe(1000);
+        Locator.BorderBandMeters.ShouldBe(2000);
     }
 
     [Fact]

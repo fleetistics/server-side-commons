@@ -19,7 +19,7 @@ public class OptionsTests
             "Countries": ["*"], "MaxPrecision": "Locality", "MayStore": false, "RatePerSecond": 5 }
         },
         "Chains": { "Reverse": ["maptiler", "nominatim-us", "openweather"], "Search": ["maptiler", "nominatim-us"], "Autocomplete": ["maptiler"], "Bulk": ["maptiler", "nominatim-us"] },
-        "BorderBandMeters": 1000,
+        "BorderBandMeters": 2000,
         "Breaker": { "Failures": 5, "OpenSeconds": 60 },
         "DeadlineSeconds": 8,
         "Bulk": { "MaxRequestsPerDay": 5000 },
