@@ -37,6 +37,16 @@ public static class GeocodingServiceCollectionExtensions
                 if (!string.IsNullOrWhiteSpace(resolved.Options.UserAgent)) client.DefaultRequestHeaders.UserAgent.ParseAdd(resolved.Options.UserAgent);
             }).RemoveAllLoggers();
         }
+        foreach (var provider in configuration.Providers.Values.Where(p => p.Configured))
+        {
+            var resolved = provider;
+            services.AddSingleton<IGeocodingProvider>(sp => GeocodingProviderFactory.Create(resolved, sp.GetRequiredService<IHttpClientFactory>().CreateClient(HttpClientName(resolved.Name)), sp.GetRequiredService<ILoggerFactory>()));
+        }
+        services.AddSingleton(options);
+        services.TryAddSingleton<ICoverageLocator>(new LazyCoverageLocator(options.BorderBandMeters));
+        // a host that keeps answers durably (the API: Postgres) registers its own store after this call
+        services.TryAddSingleton<IGeocodeCacheStore, MemoryGeocodeCacheStore>();
+        services.AddSingleton<IGeocoder>(sp => new Geocoder(sp.GetServices<IGeocodingProvider>(), options, sp.GetRequiredService<ICoverageLocator>(), sp.GetRequiredService<IGeocodeCacheStore>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<Geocoder>>()));
         services.AddHostedService<GeocodingStartupLog>();
         return services;
     }

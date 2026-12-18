@@ -23,4 +23,8 @@
     <EmbeddedResource Include="Data\coverage.geojson.gz" LogicalName="exs.Geocoding.Data.coverage.geojson.gz" Condition="Exists('Data\coverage.geojson.gz')" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="exs.geocoding.Tests" />
+  </ItemGroup>
+
 </Project>
