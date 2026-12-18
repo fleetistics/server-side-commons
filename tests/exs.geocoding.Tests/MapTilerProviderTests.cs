@@ -201,7 +201,10 @@ public class MapTilerProviderTests
         var saved = System.Globalization.CultureInfo.CurrentCulture;
         try
         {
-            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("uk-UA");
+            // A culture with a decimal comma, built from the invariant one: it works with and without ICU data (invariant globalization mode has no "uk-UA").
+            var comma = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone();
+            comma.NumberFormat.NumberDecimalSeparator = ",";
+            System.Globalization.CultureInfo.CurrentCulture = comma;
             var handler = FakeHandler.Fixture("maptiler/reverse-sea.synthetic.json");
             await Create(handler).ReverseAsync(Reverse(50.4501, 30.5234), Ct);
             handler.Last.AbsolutePath.ShouldBe("/geocoding/30.5234,50.4501.json");
