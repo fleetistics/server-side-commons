@@ -15,7 +15,19 @@ public enum GeoPrecision
 public enum GeoOutcome { Found, NotFound, Failed }
 
 /// <summary>Why a provider answer is <see cref="GeoOutcome.Failed"/>; for logs and the breaker.</summary>
-public enum GeoFailure { None, Timeout, RateLimited, HttpError, BadAnswer, NotConfigured }
+public enum GeoFailure
+{
+    None,
+    Timeout,
+    RateLimited,
+    HttpError,
+    BadAnswer,
+    NotConfigured,
+    /// <summary>401 or 403: the key is wrong, restricted or out of quota.</summary>
+    Unauthorized,
+    /// <summary>400, 413, 414 or 422: the provider does not accept this request; it says nothing about the provider's health.</summary>
+    Rejected,
+}
 
 /// <summary>Autocomplete = the user is still typing.</summary>
 public enum GeoSearchMode { Full, Autocomplete }

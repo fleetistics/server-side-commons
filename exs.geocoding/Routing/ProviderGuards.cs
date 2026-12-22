@@ -36,12 +36,19 @@ internal sealed class ProviderBreaker
         }
     }
 
-    public void Success()
+    /// <returns>True when the breaker was open and this success closed it.</returns>
+    public bool Success()
     {
-        lock (mLock) { mCount = 0; mOpenUntil = null; mTrial = false; }
+        lock (mLock)
+        {
+            var wasOpen = mOpenUntil != null;
+            mCount = 0; mOpenUntil = null; mTrial = false;
+            return wasOpen;
+        }
     }
 
-    public void Failure()
+    /// <returns>True when this failure opened the breaker, or opened it again after the trial call.</returns>
+    public bool Failure()
     {
         lock (mLock)
         {
@@ -49,13 +56,16 @@ internal sealed class ProviderBreaker
             {
                 mTrial = false;
                 mOpenUntil = mTime.GetUtcNow() + mPause;
-                return;
+                return true;
             }
-            if (++mCount >= mFailures) mOpenUntil = mTime.GetUtcNow() + mPause;
+            if (++mCount < mFailures) return false;
+            var opened = mOpenUntil == null;      // calls that were already out when it opened do not announce it again
+            mOpenUntil = mTime.GetUtcNow() + mPause;
+            return opened;
         }
     }
 
-    /// <summary>The call was cut short by the caller or by the deadline: neither a success nor a failure of the provider.</summary>
+    /// <summary>The call was cut short by the caller or by the deadline, or the provider rejected the request: neither a success nor a failure of the provider.</summary>
     public void Abandon()
     {
         lock (mLock) mTrial = false;

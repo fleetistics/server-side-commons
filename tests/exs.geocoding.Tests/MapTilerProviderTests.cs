@@ -214,8 +214,11 @@ public class MapTilerProviderTests
 
     [Theory]
     [InlineData(429, GeoFailure.RateLimited)]
-    [InlineData(401, GeoFailure.HttpError)]
-    [InlineData(403, GeoFailure.HttpError)]
+    [InlineData(400, GeoFailure.Rejected)]
+    [InlineData(401, GeoFailure.Unauthorized)]
+    [InlineData(403, GeoFailure.Unauthorized)]
+    [InlineData(404, GeoFailure.HttpError)]
+    [InlineData(414, GeoFailure.Rejected)]
     [InlineData(500, GeoFailure.HttpError)]
     public async Task M4_error_statuses_are_Failed(int status, GeoFailure expected)
     {
@@ -291,7 +294,7 @@ public class OpenWeatherProviderTests
     public async Task An_error_object_is_Failed()
     {
         (await Create(FakeHandler.Fixture("openweather/error-401.synthetic.json")).ReverseAsync(Reverse(), Ct)).Outcome.ShouldBe(GeoOutcome.Failed);
-        (await Create(FakeHandler.Json("{\"cod\":401}", HttpStatusCode.Unauthorized)).ReverseAsync(Reverse(), Ct)).Failure.ShouldBe(GeoFailure.HttpError);
+        (await Create(FakeHandler.Json("{\"cod\":401}", HttpStatusCode.Unauthorized)).ReverseAsync(Reverse(), Ct)).Failure.ShouldBe(GeoFailure.Unauthorized);
         (await Create(FakeHandler.Json("{}", (HttpStatusCode)429)).ReverseAsync(Reverse(), Ct)).Failure.ShouldBe(GeoFailure.RateLimited);
     }
 

@@ -95,10 +95,12 @@ public static class GeocodeCacheJson
         [JsonPropertyName("v")] public int V { get; set; }
         public List<GeoPlace> Places { get; set; } = new();
         public List<string>? Limited { get; set; }
+        /// <summary>Reverse: the whole chain was asked, nothing finer exists. Absent = false.</summary>
+        public bool? Final { get; set; }
     }
 
-    public static string Write(IReadOnlyList<GeoPlace> places, IReadOnlyList<string>? limited) =>
-        JsonSerializer.Serialize(new Stored { V = Version, Places = places.ToList(), Limited = limited?.ToList() }, Options);
+    public static string Write(IReadOnlyList<GeoPlace> places, IReadOnlyList<string>? limited, bool final = false) =>
+        JsonSerializer.Serialize(new Stored { V = Version, Places = places.ToList(), Limited = limited?.ToList(), Final = final ? true : null }, Options);
 
     /// <summary>Null when the text is not an entry of the current version (a miss).</summary>
     public static Stored? Read(string json)

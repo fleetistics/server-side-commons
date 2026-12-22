@@ -30,7 +30,7 @@ internal static class ProviderSupport
     }
 
     /// <summary>
-    /// One GET, answered as JSON or as a failure kind. A 429 is RateLimited, any other status that is not a success is HttpError, a body that is not JSON (an HTML
+    /// One GET, answered as JSON or as a failure kind. A 429 is RateLimited, 401/403 Unauthorized, 400/413/414/422 Rejected, any other status that is not a success is HttpError, a body that is not JSON (an HTML
     /// error page) is BadAnswer, a timeout of the client is Timeout (MF5 defect M4). Cancellation by the caller is rethrown. Nothing here logs the URL: it can carry a key.
     /// </summary>
     public static async Task<(GeoFailure Failure, JsonDocument? Json)> GetJsonAsync(HttpClient client, string url, ILogger logger, string provider, CancellationToken cancellationToken)
@@ -39,6 +39,8 @@ internal static class ProviderSupport
         {
             using var response = await client.GetAsync(url, cancellationToken).ConfigureAwait(false);
             if ((int)response.StatusCode == 429) return (GeoFailure.RateLimited, null);
+            if ((int)response.StatusCode is 401 or 403) return (GeoFailure.Unauthorized, null);
+            if ((int)response.StatusCode is 400 or 413 or 414 or 422) return (GeoFailure.Rejected, null);
             if (!response.IsSuccessStatusCode) return (GeoFailure.HttpError, null);
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             if (string.IsNullOrWhiteSpace(body)) return (GeoFailure.BadAnswer, null);

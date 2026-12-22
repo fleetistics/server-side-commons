@@ -9,7 +9,10 @@ namespace exs.Geocoding;
 /// </summary>
 public sealed class Geocoder : IGeocoder
 {
-    private static readonly Meter Meter = new("exs.geocoding");
+    /// <summary>The name of the meter a host adds to its telemetry to export the counters.</summary>
+    public const string MeterName = "exs.geocoding";
+
+    private static readonly Meter Meter = new(MeterName);
     private static readonly Counter<long> ProviderCalls = Meter.CreateCounter<long>("geocoding.provider.calls", description: "Calls to a provider, by provider and outcome");
     private static readonly Counter<long> CacheHits = Meter.CreateCounter<long>("geocoding.cache.hits", description: "Answers served from a cache, by level");
 
@@ -62,7 +65,8 @@ public sealed class Geocoder : IGeocoder
         public bool Good;
     }
 
-    private sealed record CachedAnswer(GeoResultStatus Status, IReadOnlyList<GeoPlace> Places, IReadOnlyList<string>? Limited);
+    /// <param name="Exhausted">Reverse only: the usage whose whole chain ran without a failure, so there is nothing finer to ask for; null = the chain stopped early or a provider failed.</param>
+    private sealed record CachedAnswer(GeoResultStatus Status, IReadOnlyList<GeoPlace> Places, IReadOnlyList<string>? Limited, GeoUsage? Exhausted = null);
 
     // ---------------------------------------------------------------------------------------------------------------------------------- reverse
 
@@ -74,8 +78,10 @@ public sealed class Geocoder : IGeocoder
         var (cellLat, cellLon) = GeocodeCacheKeys.ReverseCell(request.Latitude, request.Longitude, mOptions.Cache.ReverseCellDecimals);
         var memoryKey = $"r|{cellLat}|{cellLon}|{language}";
 
-        // a cached answer is used when it is as fine as the caller wants (a cached city is not an answer for "street at least")
-        bool satisfies(CachedAnswer a) => a.Status == GeoResultStatus.NotFound || a.Places[0].Precision <= request.MinPrecision;
+        // a cached answer is used when it is as fine as the caller wants, or when it is coarser but the whole chain has nothing finer (open road).
+        // The Bulk chain is shorter than the interactive one, so what it exhausted is final for bulk callers only.
+        bool satisfies(CachedAnswer a) => a.Status == GeoResultStatus.NotFound || a.Places[0].Precision <= request.MinPrecision
+            || a.Exhausted == GeoUsage.Interactive || a.Exhausted == request.Usage;
 
         if (mMemory.TryGet(memoryKey, out var cached) && cached != null && satisfies(cached))
         {
@@ -120,10 +126,12 @@ public sealed class Geocoder : IGeocoder
 
         if (result.Places is { Count: > 0 })
         {
-            var answer = new CachedAnswer(GeoResultStatus.Found, result.Places, null);
+            // not Good = the loop went through every candidate; a failure or a used-up budget on the way means a finer answer may still exist
+            GeoUsage? exhausted = !result.Good && !result.AnyFailed && !result.BudgetExhausted ? request.Usage : null;
+            var answer = new CachedAnswer(GeoResultStatus.Found, result.Places, null, exhausted);
             mMemory.Set(memoryKey, answer, MemoryLifetime(answer.Status));
             if (result.Winner!.Runtime.Provider.Info.MayStore)
-                await WriteStoreAsync(() => mStore.SetReverseAsync(cellLat, cellLon, language, Entry(result.Winner.Runtime.Provider.Name, result.Places, null, mOptions.Cache.ReverseDays), cancellationToken), cancellationToken).ConfigureAwait(false);
+                await WriteStoreAsync(() => mStore.SetReverseAsync(cellLat, cellLon, language, Entry(result.Winner.Runtime.Provider.Name, result.Places, null, mOptions.Cache.ReverseDays, exhausted == GeoUsage.Interactive), cancellationToken), cancellationToken).ConfigureAwait(false);
             return ToReverse(answer, false);
         }
         if (result.NotFoundBy.Count > 0)
@@ -269,6 +277,7 @@ public sealed class Geocoder : IGeocoder
             if (overall.IsCancellationRequested)
             {
                 mLogger.LogDebug("Geocoding {Operation}: the deadline of {Seconds} s is over, the chain stops", operation, mOptions.DeadlineSeconds);
+                result.AnyFailed = true;      // the providers not asked may have had the answer
                 break;
             }
             var runtime = candidate.Runtime;
@@ -298,6 +307,7 @@ public sealed class Geocoder : IGeocoder
                 }
                 catch (OperationCanceledException) when (!caller.IsCancellationRequested)
                 {
+                    result.AnyFailed = true;
                     break;      // the deadline came while waiting for the permit
                 }
                 if (!permit)
@@ -327,6 +337,7 @@ public sealed class Geocoder : IGeocoder
                     if (!timeout.IsCancellationRequested)
                     {
                         mLogger.LogDebug("Geocoding {Operation}: {Provider} cut short by the deadline", operation, name);
+                        result.AnyFailed = true;
                         break;
                     }
                     answer = GeoProviderAnswer.Fail(GeoFailure.Timeout);
@@ -340,7 +351,7 @@ public sealed class Geocoder : IGeocoder
                 var milliseconds = (long)mTime.GetElapsedTime(started).TotalMilliseconds;
 
                 abandoned = false;
-                if (answer.Outcome == GeoOutcome.Failed) runtime.Breaker.Failure(); else runtime.Breaker.Success();
+                Record(runtime, operation, answer);
                 ProviderCalls.Add(1, new KeyValuePair<string, object?>("provider", name), new KeyValuePair<string, object?>("outcome", answer.Outcome == GeoOutcome.Failed ? "failed:" + answer.Failure : answer.Outcome.ToString()));
                 mLogger.LogDebug("Geocoding {Operation}: {Provider} {Outcome} {Failure} in {Milliseconds} ms", operation, name, answer.Outcome, answer.Failure, milliseconds);
 
@@ -381,6 +392,30 @@ public sealed class Geocoder : IGeocoder
         return result;
     }
 
+    /// <summary>
+    /// Tells the breaker how the call went, and says at Information or Warning level what an operator has to know: a refused key, a provider switched off, a provider
+    /// back. A rejected request is the fault of the request, not of the provider, so it does not count: one user's bad input must not switch a provider off for all.
+    /// </summary>
+    private void Record(Runtime runtime, string operation, GeoProviderAnswer answer)
+    {
+        var name = runtime.Provider.Name;
+        if (answer.Outcome != GeoOutcome.Failed)
+        {
+            if (runtime.Breaker.Success()) mLogger.LogInformation("Geocoding: {Provider} answers again", name);
+            return;
+        }
+        if (answer.Failure == GeoFailure.Rejected)
+        {
+            mLogger.LogInformation("Geocoding {Operation}: {Provider} rejected the request as invalid", operation, name);
+            runtime.Breaker.Abandon();
+            return;
+        }
+        if (answer.Failure == GeoFailure.Unauthorized)
+            mLogger.LogWarning("Geocoding {Operation}: {Provider} refused access (401/403): check its API key and quota", operation, name);
+        if (runtime.Breaker.Failure())
+            mLogger.LogWarning("Geocoding: {Provider} is switched off for {Seconds} s after repeated failures, the last one {Failure}", name, mOptions.Breaker.OpenSeconds, answer.Failure);
+    }
+
     private bool TryTakeBudget()
     {
         var max = mOptions.Bulk.MaxRequestsPerDay;
@@ -405,12 +440,12 @@ public sealed class Geocoder : IGeocoder
 
     private static TimeSpan Min(TimeSpan a, TimeSpan b) => a < b ? a : b;
 
-    private GeocodeCacheEntry Entry(string provider, IReadOnlyList<GeoPlace>? places, IReadOnlyList<string>? limited, int days)
+    private GeocodeCacheEntry Entry(string provider, IReadOnlyList<GeoPlace>? places, IReadOnlyList<string>? limited, int days, bool final = false)
     {
         var now = mTime.GetUtcNow().UtcDateTime;
         return places == null
             ? new GeocodeCacheEntry(null, provider, now, now.AddHours(mOptions.Cache.NotFoundHours))
-            : new GeocodeCacheEntry(GeocodeCacheJson.Write(places, limited), provider, now, now.AddDays(days));
+            : new GeocodeCacheEntry(GeocodeCacheJson.Write(places, limited, final), provider, now, now.AddDays(days));
     }
 
     private async Task<CachedAnswer?> ReadStoreAsync(Func<Task<GeocodeCacheEntry?>> read, CancellationToken cancellationToken)
@@ -421,7 +456,7 @@ public sealed class Geocoder : IGeocoder
             if (entry == null || entry.ExpiresUtc <= mTime.GetUtcNow().UtcDateTime) return null;
             if (entry.ResultJson == null) return new CachedAnswer(GeoResultStatus.NotFound, Array.Empty<GeoPlace>(), null);
             var stored = GeocodeCacheJson.Read(entry.ResultJson);      // an entry of another version is a miss
-            return stored == null ? null : new CachedAnswer(GeoResultStatus.Found, stored.Places, stored.Limited);
+            return stored == null ? null : new CachedAnswer(GeoResultStatus.Found, stored.Places, stored.Limited, stored.Final == true ? GeoUsage.Interactive : null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
